@@ -1,0 +1,75 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Mapa de los hallazgos · La Biblia Responde</title>
+<meta name="description" content="Mapa de los lugares bíblicos y los hallazgos de Ron Wyatt: el arca de Noé, el cruce del mar Rojo, el monte Sinaí, el arca del pacto y más.">
+<link rel="icon" href="favicon.png">
+<link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.css">
+<style>
+*{box-sizing:border-box}
+html,body{margin:0;height:100%;font:16px/1.45 system-ui,-apple-system,"Segoe UI",sans-serif;color:#1b1d2e;background:#0d0b33}
+.barra{height:52px;display:flex;align-items:center;justify-content:space-between;padding:0 14px;color:#fff;background:#0d0b33}
+.barra a{color:#d9d6f5;text-decoration:none;font-size:15px;margin-left:14px}
+.barra b{font-family:Georgia,serif;font-size:17px;color:#fff}
+.cuerpo{position:fixed;top:52px;left:0;right:0;bottom:0;display:grid;grid-template-columns:330px 1fr}
+#lista{overflow:auto;background:#fff;border-right:1px solid #dfe4f0}
+#lista h1{font:600 18px Georgia,serif;margin:14px 14px 4px}
+#lista p.sub{margin:0 14px 10px;color:#5b6178;font-size:13px}
+.lug{padding:10px 14px;border-top:1px solid #eef1f8;cursor:pointer}
+.lug:hover,.lug.on{background:#eef3ff}
+.lug b{display:block;font-size:15px}
+.lug span{font-size:13px;color:#5b6178}
+.et{display:inline-block;font:700 10px system-ui;text-transform:uppercase;letter-spacing:.4px;color:#fff;background:#2f55c9;border-radius:5px;padding:1px 6px;margin-top:4px}
+.et.aprox{background:#7a7f99}
+#mapa{height:100%}
+.leaflet-popup-content{font:14px/1.4 system-ui,sans-serif;margin:12px 14px}
+.leaflet-popup-content b{font-size:15px}
+.leaflet-popup-content a{color:#2f55c9;font-weight:600}
+@media (max-width:760px){.cuerpo{grid-template-columns:1fr;grid-template-rows:55% 45%}#mapa{order:-1}#lista{border-right:0;border-top:1px solid #dfe4f0}}
+</style>
+</head>
+<body>
+<div class="barra"><a href="index.html" style="margin:0"><b>La Biblia Responde</b></a><div><a href="index.html">Inicio</a><a href="preguntar.html">Preguntar</a></div></div>
+<div class="cuerpo">
+<div id="lista"><h1>Mapa de los hallazgos</h1><p class="sub">Toca un lugar para verlo en el mapa. Cada lugar tiene un enlace para abrirlo en Google Maps.</p></div>
+<div id="mapa"></div>
+</div>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.js"></script>
+<script>
+// aprox: true = ubicación aproximada (la zona, no el punto exacto)
+const LUGARES = [
+  {n: 'El arca de Noé', d: 'Durupınar, a unos 29 km al sur del monte Ararat (Turquía). La forma de barco de 157 m que identificó Ron Wyatt.', c: [39.4407, 44.2340]},
+  {n: 'Las piedras ancla y la casa de Noé', d: 'Aldea de Arzap (Wyatt la llamaba "Kazan"), a pocos kilómetros del arca.', c: [39.457, 44.265], aprox: true},
+  {n: 'Las inscripciones de la frontera', d: 'Mojones fronterizos 64 a 67, entre Turquía e Irán, cerca del arca.', c: [39.43, 44.39], aprox: true},
+  {n: 'José en Egipto (Imhotep)', d: 'Complejo de Djoser en Saqqara: la pirámide escalonada y los graneros.', c: [29.8713, 31.2165]},
+  {n: 'Las pirámides de Guiza', d: 'Cómo se construyeron las pirámides, según la investigación de Wyatt.', c: [29.9792, 31.1342]},
+  {n: 'El cruce del mar Rojo', d: 'Playa de Nuweiba, golfo de Áqaba: las ruedas y los restos de los carros del faraón.', c: [28.97, 34.65]},
+  {n: 'Elim', d: 'Oasis de las doce fuentes y setenta palmeras (Tayyib al-Ism), costa de Madián.', c: [28.56, 34.82], aprox: true},
+  {n: 'La roca partida de Horeb', d: 'Refidim, en la ladera occidental de la sierra de Jabal al-Lawz.', c: [28.63, 35.23], aprox: true},
+  {n: 'El verdadero monte Sinaí', d: 'Jabal al-Lawz, en Madián (noroeste de Arabia Saudita): la cumbre ennegrecida y el altar.', c: [28.654, 35.306]},
+  {n: 'Gomorra', d: 'Las ciudades de ceniza junto a Masada, en la orilla occidental del mar Muerto.', c: [31.30, 35.37], aprox: true},
+  {n: 'Sodoma', d: 'Detrás del monte Sodoma, al sur del mar Muerto. Zoar está unos kilómetros más al sur.', c: [31.06, 35.39], aprox: true},
+  {n: 'El arca del pacto bajo el Calvario', d: 'Escarpa del Calvario, junto a la Tumba del Jardín, al norte de la Puerta de Damasco (Jerusalén).', c: [31.7838, 35.2298]},
+  {n: 'La zona del verdadero templo', d: 'Entre la parte norte de donde estuvo el palacio de Salomón (hoy la Cúpula de la Roca) y el Jardín de la Tumba. El punto exacto no se sabe.', c: [31.7808, 35.2330], aprox: true},
+  {n: 'El jardín del Edén', d: 'La información más cercana al tema: según el editor, en el Polo Norte. El mapa lo muestra en el borde superior.', c: [84.5, 0], aprox: true}
+];
+const mapa = L.map('mapa', {worldCopyJump: true}).setView([31.5, 35.5], 5);
+L.tileLayer('https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}', {maxZoom: 19, attribution: 'Imágenes © Esri'}).addTo(mapa);
+L.tileLayer('https://server.arcgisonline.com/ArcGIS/rest/services/Reference/World_Boundaries_and_Places/MapServer/tile/{z}/{y}/{x}', {maxZoom: 19}).addTo(mapa);
+const lista = document.getElementById('lista');
+const marcas = LUGARES.map((p, i) => {
+  const gm = 'https://www.google.com/maps/search/?api=1&query=' + p.c[0] + ',' + p.c[1];
+  const m = L.marker(p.c).addTo(mapa).bindPopup(`<b>${p.n}</b><br>${p.d}${p.aprox ? '<br><i>Ubicación aproximada.</i>' : ''}<br><a href="${gm}" target="_blank" rel="noopener">Abrir en Google Maps</a>`);
+  const el = document.createElement('div');
+  el.className = 'lug';
+  el.innerHTML = `<b>${p.n}</b><span>${p.d}</span><br><span class="et ${p.aprox ? 'aprox' : ''}">${p.aprox ? 'Aproximada' : 'Ubicación'}</span>`;
+  el.onclick = () => { document.querySelectorAll('.lug.on').forEach(x => x.classList.remove('on')); el.classList.add('on'); mapa.flyTo(p.c, p.c[0] > 80 ? 3 : 14); m.openPopup(); };
+  lista.appendChild(el);
+  return m;
+});
+mapa.fitBounds(L.featureGroup(marcas.filter((m, i) => LUGARES[i].c[0] < 80)).getBounds(), {padding: [30, 30]});
+</script>
+</body>
+</html>
