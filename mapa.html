@@ -23,6 +23,11 @@ html,body{margin:0;height:100%;font:16px/1.45 system-ui,-apple-system,"Segoe UI"
 .lug span{font-size:13px;color:#5b6178}
 .et{display:inline-block;font:700 10px system-ui;text-transform:uppercase;letter-spacing:.4px;color:#fff;background:#2f55c9;border-radius:5px;padding:1px 6px;margin-top:4px}
 .et.aprox{background:#7a7f99}
+.filtros{display:flex;flex-wrap:wrap;gap:6px;margin:0 14px 10px}
+.filtros button{border:1px solid #dfe4f0;background:#fff;border-radius:16px;padding:5px 10px;font:600 12px system-ui;cursor:pointer;display:flex;align-items:center;gap:5px;color:#1b1d2e}
+.filtros button.off{opacity:.4}
+.pt{width:10px;height:10px;border-radius:50%;display:inline-block;border:2px solid #fff;box-shadow:0 0 0 1px #0003}
+.cat{font:700 12px system-ui;text-transform:uppercase;letter-spacing:.5px;color:#5b6178;padding:12px 14px 4px;background:#f5f7fc;border-top:1px solid #dfe4f0}
 #mapa{height:100%}
 .leaflet-popup-content{font:14px/1.4 system-ui,sans-serif;margin:12px 14px}
 .leaflet-popup-content b{font-size:15px}
@@ -33,43 +38,109 @@ html,body{margin:0;height:100%;font:16px/1.45 system-ui,-apple-system,"Segoe UI"
 <body>
 <div class="barra"><a href="index.html" style="margin:0"><b>La Biblia Responde</b></a><div><a href="index.html">Inicio</a><a href="preguntar.html">Preguntar</a></div></div>
 <div class="cuerpo">
-<div id="lista"><h1>Mapa de los hallazgos</h1><p class="sub">Toca un lugar para verlo en el mapa. Cada lugar tiene un enlace para abrirlo en Google Maps.</p></div>
+<div id="lista"><h1>Mapa de los hallazgos</h1><p class="sub">Toca un lugar para verlo en el mapa. Cada lugar tiene un enlace para abrirlo en Google Maps. Usa los botones para mostrar u ocultar cada grupo.</p><div class="filtros" id="filtros"></div><div id="items"></div></div>
 <div id="mapa"></div>
 </div>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.js"></script>
 <script>
+const CATS = {
+  wyatt: {n: 'Hallazgos de Ron Wyatt', col: '#d63b3b'},
+  at: {n: 'Arqueología del Antiguo Testamento', col: '#2f55c9'},
+  nt: {n: 'Arqueología del Nuevo Testamento', col: '#2a9d6a'},
+  hist: {n: 'Lugares bíblicos e historia', col: '#8e44ad'},
+  arte: {n: 'Dinosaurios en el arte antiguo', col: '#e08a00'},
+  museo: {n: 'Museos de la creación', col: '#0f8fa8'}
+};
 // aprox: true = ubicación aproximada (la zona, no el punto exacto)
 const LUGARES = [
-  {n: 'El arca de Noé', d: 'Durupınar, a unos 29 km al sur del monte Ararat (Turquía). La forma de barco de 157 m que identificó Ron Wyatt.', c: [39.4407, 44.2340]},
-  {n: 'Las piedras ancla y la casa de Noé', d: 'Aldea de Arzap (Wyatt la llamaba "Kazan"), a pocos kilómetros del arca.', c: [39.457, 44.265], aprox: true},
-  {n: 'Las inscripciones de la frontera', d: 'Mojones fronterizos 64 a 67, entre Turquía e Irán, cerca del arca.', c: [39.43, 44.39], aprox: true},
-  {n: 'José en Egipto (Imhotep)', d: 'Complejo de Djoser en Saqqara: la pirámide escalonada y los graneros.', c: [29.8713, 31.2165]},
-  {n: 'Las pirámides de Guiza', d: 'Cómo se construyeron las pirámides, según la investigación de Wyatt.', c: [29.9792, 31.1342]},
-  {n: 'El cruce del mar Rojo', d: 'Playa de Nuweiba, golfo de Áqaba: las ruedas y los restos de los carros del faraón.', c: [28.97, 34.65]},
-  {n: 'Elim', d: 'Oasis de las doce fuentes y setenta palmeras (Tayyib al-Ism), costa de Madián.', c: [28.56, 34.82], aprox: true},
-  {n: 'La roca partida de Horeb', d: 'Refidim, en la ladera occidental de la sierra de Jabal al-Lawz.', c: [28.63, 35.23], aprox: true},
-  {n: 'El verdadero monte Sinaí', d: 'Jabal al-Lawz, en Madián (noroeste de Arabia Saudita): la cumbre ennegrecida y el altar.', c: [28.654, 35.306]},
-  {n: 'Gomorra', d: 'Las ciudades de ceniza junto a Masada, en la orilla occidental del mar Muerto.', c: [31.30, 35.37], aprox: true},
-  {n: 'Sodoma', d: 'Detrás del monte Sodoma, al sur del mar Muerto. Zoar está unos kilómetros más al sur.', c: [31.06, 35.39], aprox: true},
-  {n: 'El arca del pacto bajo el Calvario', d: 'Escarpa del Calvario, junto a la Tumba del Jardín, al norte de la Puerta de Damasco (Jerusalén).', c: [31.7838, 35.2298]},
-  {n: 'La zona del verdadero templo', d: 'Entre la parte norte de donde estuvo el palacio de Salomón (hoy la Cúpula de la Roca) y el Jardín de la Tumba. El punto exacto no se sabe.', c: [31.7808, 35.2330], aprox: true},
-  {n: 'El jardín del Edén', d: 'La información más cercana al tema: según el editor, en el Polo Norte. El mapa lo muestra en el borde superior.', c: [84.5, 0], aprox: true}
+  {k:'wyatt', n:'El arca de Noé', d:'Durupınar, a unos 29 km al sur del monte Ararat (Turquía). La forma de barco de 157 m que identificó Ron Wyatt.', c:[39.4407,44.2340]},
+  {k:'wyatt', n:'Las piedras ancla y la casa de Noé', d:'Aldea de Arzap (Wyatt la llamaba "Kazan"), a pocos kilómetros del arca.', c:[39.457,44.265], aprox:true},
+  {k:'wyatt', n:'Las inscripciones de la frontera', d:'Mojones fronterizos 64 a 67, entre Turquía e Irán, cerca del arca.', c:[39.43,44.39], aprox:true},
+  {k:'wyatt', n:'La torre de Babel', d:'El gran tell en la llanura donde el Éufrates sale de los montes Tauro, en el sur de Turquía. Ladrillo cocido y betún (Génesis 11:3).', c:[38.137608,39.189875]},
+  {k:'wyatt', n:'Ur de los Caldeos', d:'Según Wyatt, Urfa (Şanlıurfa), a menos de unos 160 km de su sitio de Babel (Génesis 11:31).', c:[37.1591,38.7969], aprox:true},
+  {k:'wyatt', n:'Harán', d:'Donde se asentó la familia de Abraham, unos 55 km al sur de Urfa (Génesis 11:31).', c:[36.8636,39.0306], aprox:true},
+  {k:'wyatt', n:'José en Egipto (Imhotep)', d:'Complejo de Djoser en Saqqara: la pirámide escalonada y los graneros.', c:[29.8713,31.2165]},
+  {k:'wyatt', n:'Las pirámides de Guiza', d:'Cómo se construyeron las pirámides, según la investigación de Wyatt.', c:[29.9792,31.1342]},
+  {k:'wyatt', n:'El cruce del mar Rojo', d:'Playa de Nuweiba, golfo de Áqaba: las ruedas y los restos de los carros del faraón.', c:[28.97,34.65]},
+  {k:'wyatt', n:'Elim', d:'Oasis de las doce fuentes y setenta palmeras (Tayyib al-Ism), costa de Madián.', c:[28.56,34.82], aprox:true},
+  {k:'wyatt', n:'La roca partida de Horeb', d:'Refidim, en la ladera occidental de la sierra de Jabal al-Lawz.', c:[28.63,35.23], aprox:true},
+  {k:'wyatt', n:'El verdadero monte Sinaí', d:'Jabal al-Lawz, en Madián (noroeste de Arabia Saudita): la cumbre ennegrecida y el altar.', c:[28.654,35.306]},
+  {k:'wyatt', n:'Gomorra', d:'Las ciudades de ceniza junto a Masada, en la orilla occidental del mar Muerto.', c:[31.30,35.37], aprox:true},
+  {k:'wyatt', n:'Sodoma', d:'Detrás del monte Sodoma, al sur del mar Muerto. Zoar está unos kilómetros más al sur.', c:[31.06,35.39], aprox:true},
+  {k:'wyatt', n:'El arca del pacto bajo el Calvario', d:'Escarpa del Calvario, junto a la Tumba del Jardín, al norte de la Puerta de Damasco (Jerusalén).', c:[31.7838,35.2298]},
+  {k:'wyatt', n:'La zona del verdadero templo', d:'Entre la parte norte de donde estuvo el palacio de Salomón (hoy la Cúpula de la Roca) y el Jardín de la Tumba. El punto exacto no se sabe.', c:[31.7808,35.2330], aprox:true},
+  {k:'wyatt', n:'El jardín del Edén', d:'La información más cercana al tema: según el editor, en el Polo Norte. El mapa lo muestra en el borde superior.', c:[84.5,0], aprox:true},
+
+  {k:'at', n:'La estela de Merneptah', d:'Hallada en 1896 en Tebas (Egipto), en el templo funerario de Merneptah. Hacia 1208 a.C.: la mención más antigua de Israel fuera de la Biblia. Hoy en el Museo Egipcio de El Cairo.', c:[25.7258,32.6106], aprox:true},
+  {k:'at', n:'La estela de Tel Dan', d:'Hallada en 1993-1994. Nombra la "casa de David" (2 Samuel 7:16).', c:[33.2486,35.6522]},
+  {k:'at', n:'La estela de Mesa (Piedra Moabita)', d:'Hallada en 1868 en Dibón (Jordania). Mesa, rey de Moab, nombra a Omri, rey de Israel (2 Reyes 3:4-5).', c:[31.4988,35.7769]},
+  {k:'at', n:'El Obelisco Negro de Salmanasar III', d:'Hallado en 1846 en Nimrud (Irak). La única imagen conocida de un rey de Israel: Jehú.', c:[36.0989,43.3286]},
+  {k:'at', n:'Nínive: el prisma de Senaquerib', d:'El rey de Asiria encerró a Ezequías "como un pájaro en una jaula", pero no tomó Jerusalén (2 Reyes 18-19).', c:[36.3594,43.1531]},
+  {k:'at', n:'Laquis', d:'La ciudad de Judá cuyo sitio mandó tallar Senaquerib en su palacio de Nínive (2 Reyes 18:14).', c:[31.5650,34.8486]},
+  {k:'at', n:'Jericó', d:'Los muros que cayeron hacia afuera, la casa de Rahab en el muro y el grano quemado (Josué 6).', c:[31.8711,35.4440]},
+  {k:'at', n:'El túnel de Ezequías', d:'533 m excavados en la roca desde el manantial de Gihón; la inscripción de Siloé (2 Reyes 20:20).', c:[31.7731,35.2365]},
+  {k:'at', n:'El sello del rey Ezequías', d:'Hallado en el Ofel de Jerusalén (2015): "De Ezequías [hijo de] Acaz, rey de Judá".', c:[31.7758,35.2362]},
+  {k:'at', n:'Los rollos de plata de Ketef Hinnom', d:'Hacia el 600 a.C., con la bendición sacerdotal de Números 6:24-26.', c:[31.7690,35.2257]},
+  {k:'at', n:'Los rollos del mar Muerto', d:'Cuevas de Qumrán (1947): todos los libros del Antiguo Testamento menos Ester.', c:[31.7414,35.4594]},
+  {k:'at', n:'Hattusa, capital de los hititas', d:'Los heteos de la Biblia (Génesis 23:10) que los críticos decían que no existieron.', c:[40.0197,34.6153]},
+  {k:'at', n:'Babilonia: el cilindro de Ciro', d:'Ciro dejó volver a los pueblos deportados y reconstruir sus templos (Esdras 1:2).', c:[32.5363,44.4209]},
+  {k:'at', n:'El cilindro de Nabonido', d:'Hallado en 1854 en Tell el-Muqayyar (Irak). Nombra a Belsasar, el rey del banquete de Daniel 5.', c:[30.9625,46.1031]},
+
+  {k:'nt', n:'El estanque de Siloé', d:'Hallado en 2004: las escalinatas del tiempo de Jesús (Juan 9:7).', c:[31.7703,35.2353]},
+  {k:'nt', n:'El estanque de Betesda', d:'Junto a la iglesia de Santa Ana: dos estanques con cinco pórticos (Juan 5:2).', c:[31.7815,35.2358]},
+  {k:'nt', n:'El osario de Caifás', d:'Hallado en 1990 en Jerusalén (Mateo 26:57).', c:[31.7590,35.2290], aprox:true},
+  {k:'nt', n:'La piedra de Poncio Pilato', d:'Hallada en 1961 en el teatro de Cesarea Marítima: "Poncio Pilato, prefecto de Judea".', c:[32.4955,34.8907]},
+  {k:'nt', n:'La inscripción de Galión', d:'Delfos (Grecia): Galión, procónsul de Acaya en 51-52 d.C. (Hechos 18:12).', c:[38.4824,22.5010]},
+  {k:'nt', n:'La inscripción de Erasto', d:'Corinto (1929): Erasto puso el pavimento a su costa (Romanos 16:23).', c:[37.9058,22.8786]},
+  {k:'nt', n:'Los politarcas de Tesalónica', d:'Inscripciones como la del Arco Vardar con el título que usa Lucas (Hechos 17:6).', c:[40.6411,22.9353], aprox:true},
+
+  {k:'hist', n:'El monte Carmelo', d:'Elías y los profetas de Baal: "¡Jehová es el Dios!" (1 Reyes 18:39).', c:[32.6697,35.0839]},
+  {k:'hist', n:'El monte Hermón', d:'Lugar de la transfiguración, muy probablemente (Mateo 17:1-2). Según el libro de Enoc, donde descendieron los vigilantes (referencia histórica).', c:[33.4161,35.8572]},
+  {k:'hist', n:'Cesarea de Filipo', d:'La cueva de Banias, "las puertas del Hades": "sobre esta piedra edificaré mi iglesia" (Mateo 16:18).', c:[33.2483,35.6944]},
+  {k:'hist', n:'Tiro', d:'"En el corazón de las mares" (Ezequiel 27:4).', c:[33.2705,35.1964]},
+  {k:'hist', n:'Gadir (Cádiz)', d:'Fundada por los fenicios de Tiro; relacionada con Tarsis y Tartessos.', c:[36.5297,-6.2925]},
+  {k:'hist', n:'La pirámide sumergida de las Azores', d:'Detectada en 2013 entre las islas Terceira y São Miguel. Ver la ficha de Tiro, Tarsis y la Atlántida.', c:[38.30,-26.60], aprox:true},
+  {k:'hist', n:'El Salto del Tequendama', d:'Según la tradición muisca, Bochica abrió paso a las aguas que inundaban la sabana de Bogotá.', c:[4.5767,-74.2914]},
+
+  {k:'arte', n:'Ta Prohm (Camboya)', d:'Templo dedicado en 1186: un animal con placas en el lomo, como un estegosaurio.', c:[13.4350,103.8890]},
+  {k:'arte', n:'La tumba del obispo Bell', d:'Catedral de Carlisle (Inglaterra), 1496: dos criaturas de cuello y cola largos.', c:[54.8947,-2.9381]},
+  {k:'arte', n:'Hieracómpolis: la paleta de Narmer', d:'Hallada en 1897-1898; dos animales de cuellos muy largos entrelazados. Hoy en el Museo Egipcio de El Cairo.', c:[25.0970,32.7790], aprox:true},
+  {k:'arte', n:'La puerta de Ishtar', d:'De Babilonia (Nabucodonosor II); reconstruida en el Museo de Pérgamo de Berlín. El "sirrush".', c:[52.5211,13.3966]},
+  {k:'arte', n:'El mosaico del Nilo de Palestrina', d:'Italia, hacia el 100 a.C.: cazadores atacan a un gran reptil desconocido.', c:[41.8394,12.8919]},
+  {k:'arte', n:'Kachina Bridge', d:'Natural Bridges (Utah, Estados Unidos): un petroglifo que parece un saurópodo.', c:[37.6081,-110.0094], aprox:true},
+
+  {k:'museo', n:'Museo de la Creación', d:'Petersburg, Kentucky (Estados Unidos). Celebra el "Día Latino".', c:[39.0866,-84.7840]},
+  {k:'museo', n:'Encuentro con el Arca', d:'Williamstown, Kentucky: un arca de tamaño real.', c:[38.6229,-84.5918]},
+  {k:'museo', n:'Centro de Descubrimiento del ICR', d:'Dallas, Texas (Estados Unidos).', c:[32.8945,-96.8857], aprox:true},
+  {k:'museo', n:'Monte Santa Helena', d:'La erupción de 1980 formó en horas capas de roca estratificadas.', c:[46.1912,-122.1944]}
 ];
 const mapa = L.map('mapa', {worldCopyJump: true}).setView([31.5, 35.5], 5);
 L.tileLayer('https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}', {maxZoom: 19, attribution: 'Imágenes © Esri'}).addTo(mapa);
 L.tileLayer('https://server.arcgisonline.com/ArcGIS/rest/services/Reference/World_Boundaries_and_Places/MapServer/tile/{z}/{y}/{x}', {maxZoom: 19}).addTo(mapa);
-const lista = document.getElementById('lista');
-const marcas = LUGARES.map((p, i) => {
+const items = document.getElementById('items'), filtros = document.getElementById('filtros');
+const capas = {}, bloques = {};
+Object.entries(CATS).forEach(([k, c]) => {
+  capas[k] = L.layerGroup().addTo(mapa);
+  const h = document.createElement('div'); h.className = 'cat';
+  h.innerHTML = `<span class="pt" style="background:${c.col}"></span> ${c.n}`;
+  const b = document.createElement('div'); items.appendChild(h); items.appendChild(b); bloques[k] = [h, b];
+  const f = document.createElement('button');
+  f.innerHTML = `<span class="pt" style="background:${c.col}"></span>${c.n}`;
+  f.onclick = () => { const on = mapa.hasLayer(capas[k]); if (on) mapa.removeLayer(capas[k]); else capas[k].addTo(mapa); f.classList.toggle('off', on); bloques[k].forEach(x => x.style.display = on ? 'none' : ''); };
+  filtros.appendChild(f);
+});
+const marcas = LUGARES.map(p => {
+  const col = CATS[p.k].col;
   const gm = 'https://www.google.com/maps/search/?api=1&query=' + p.c[0] + ',' + p.c[1];
-  const m = L.marker(p.c).addTo(mapa).bindPopup(`<b>${p.n}</b><br>${p.d}${p.aprox ? '<br><i>Ubicación aproximada.</i>' : ''}<br><a href="${gm}" target="_blank" rel="noopener">Abrir en Google Maps</a>`);
-  const el = document.createElement('div');
-  el.className = 'lug';
-  el.innerHTML = `<b>${p.n}</b><span>${p.d}</span><br><span class="et ${p.aprox ? 'aprox' : ''}">${p.aprox ? 'Aproximada' : 'Ubicación'}</span>`;
-  el.onclick = () => { document.querySelectorAll('.lug.on').forEach(x => x.classList.remove('on')); el.classList.add('on'); mapa.flyTo(p.c, p.c[0] > 80 ? 3 : 14); m.openPopup(); };
-  lista.appendChild(el);
+  const m = L.circleMarker(p.c, {radius: 8, color: '#fff', weight: 2, fillColor: col, fillOpacity: 1}).addTo(capas[p.k])
+    .bindPopup(`<b>${p.n}</b><br>${p.d}${p.aprox ? '<br><i>Ubicación aproximada.</i>' : ''}<br><a href="${gm}" target="_blank" rel="noopener">Abrir en Google Maps</a>`);
+  const el = document.createElement('div'); el.className = 'lug';
+  el.innerHTML = `<b>${p.n}</b><span>${p.d}</span><br><span class="et ${p.aprox ? 'aprox' : ''}" style="${p.aprox ? '' : 'background:' + col}">${p.aprox ? 'Aproximada' : 'Ubicación'}</span>`;
+  el.onclick = () => { document.querySelectorAll('.lug.on').forEach(x => x.classList.remove('on')); el.classList.add('on'); if (!mapa.hasLayer(capas[p.k])) capas[p.k].addTo(mapa); mapa.flyTo(p.c, p.c[0] > 80 ? 3 : 14); m.openPopup(); };
+  bloques[p.k][1].appendChild(el);
   return m;
 });
-mapa.fitBounds(L.featureGroup(marcas.filter((m, i) => LUGARES[i].c[0] < 80)).getBounds(), {padding: [30, 30]});
+mapa.fitBounds(L.featureGroup(marcas.filter((m, i) => LUGARES[i].c[0] < 80 && LUGARES[i].k !== 'museo' && LUGARES[i].k !== 'arte' && LUGARES[i].c[1] > 0)).getBounds(), {padding: [30, 30]});
 </script>
 </body>
 </html>
